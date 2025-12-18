@@ -1,0 +1,335 @@
+import React, { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { 
+  ArrowLeft, 
+  Clock, 
+  Search, 
+  AlertCircle,
+  Loader2,
+  Keyboard
+} from "lucide-react";
+import { CommandAction, CATEGORY_LABELS, CATEGORY_ORDER, ActionCategory } from "./types";
+import { CommandPaletteItem } from "./command-palette-item";
+import { useRecentActions } from "./use-recent-actions";
+import { useFuzzySearch } from "./use-fuzzy-search";
+import { cn } from "@/lib/utils";
+
+interface CommandPaletteProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  actions: CommandAction[];
+  placeholder?: string;
+  emptyMessage?: string;
+  showQuickSelect?: boolean;
+}
+
+export function CommandPalette({
+  open,
+  onOpenChange,
+  actions,
+  placeholder = "Type a command or search...",
+  emptyMessage = "No results found. Try a different search term.",
+  showQuickSelect = true,
+}: CommandPaletteProps) {
+  const [search, setSearch] = useState("");
+  const [breadcrumbs, setBreadcrumbs] = useState<string[]>([]);
+  const [currentActions, setCurrentActions] = useState<CommandAction[]>(actions);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const { recentActionIds, addRecentAction } = useRecentActions();
+
+  // Reset state when dialog opens/closes
+  useEffect(() => {
+    if (open) {
+      setSearch("");
+      setBreadcrumbs([]);
+      setCurrentActions(actions);
+      setError(null);
+      // Focus input after a short delay to ensure dialog is mounted
+      setTimeout(() => inputRef.current?.focus(), 50);
+    }
+  }, [open, actions]);
+
+  // Update current actions when actions prop changes
+  useEffect(() => {
+    if (breadcrumbs.length === 0) {
+      setCurrentActions(actions);
+    }
+  }, [actions, breadcrumbs.length]);
+
+  // Fuzzy search results
+  const searchResults = useFuzzySearch(currentActions, search);
+
+  // Group actions by category
+  const groupedActions = useMemo(() => {
+    const groups: Record<ActionCategory, { action: CommandAction; matchedIndices: number[] }[]> = {
+      recent: [],
+      navigation: [],
+      create: [],
+      settings: [],
+      help: [],
+      search: [],
+    };
+
+    // If no search, show recents first
+    if (!search.trim() && breadcrumbs.length === 0) {
+      const recentSet = new Set(recentActionIds);
+      const recentActions = actions
+        .filter((a) => recentSet.has(a.id))
+        .sort((a, b) => recentActionIds.indexOf(a.id) - recentActionIds.indexOf(b.id));
+      
+      groups.recent = recentActions.map((action) => ({ action, matchedIndices: [] }));
+    }
+
+    // Add search results to their respective categories
+    for (const result of searchResults) {
+      const category = search.trim() ? "search" : result.action.category;
+      if (category !== "recent") {
+        groups[category].push({
+          action: result.action,
+          matchedIndices: result.matchedIndices,
+        });
+      }
+    }
+
+    return groups;
+  }, [searchResults, search, recentActionIds, actions, breadcrumbs.length]);
+
+  // Handle action selection
+  const handleSelect = useCallback(async (action: CommandAction) => {
+    if (action.disabled) return;
+
+    // If action has children, drill down
+    if (action.children && action.children.length > 0) {
+      setBreadcrumbs((prev) => [...prev, action.label]);
+      setCurrentActions(action.children);
+      setSearch("");
+      return;
+    }
+
+    // Execute the action
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      await action.onSelect();
+      addRecentAction(action.id);
+      onOpenChange(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "An error occurred");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [addRecentAction, onOpenChange]);
+
+  // Handle going back in breadcrumbs
+  const handleBack = useCallback(() => {
+    if (breadcrumbs.length === 0) return;
+
+    const newBreadcrumbs = breadcrumbs.slice(0, -1);
+    setBreadcrumbs(newBreadcrumbs);
+
+    // Navigate back through the action tree
+    let currentLevel = actions;
+    for (const crumb of newBreadcrumbs) {
+      const parent = currentLevel.find((a) => a.label === crumb);
+      if (parent?.children) {
+        currentLevel = parent.children;
+      }
+    }
+    setCurrentActions(currentLevel);
+    setSearch("");
+  }, [breadcrumbs, actions]);
+
+  // Quick select with Cmd/Ctrl + number
+  useEffect(() => {
+    if (!open || !showQuickSelect) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key >= "1" && e.key <= "9") {
+        e.preventDefault();
+        const index = parseInt(e.key) - 1;
+        const flatResults = searchResults.slice(0, 9);
+        if (flatResults[index]) {
+          handleSelect(flatResults[index].action);
+        }
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [open, showQuickSelect, searchResults, handleSelect]);
+
+  // Count total visible actions
+  const totalVisibleActions = useMemo(() => {
+    return Object.values(groupedActions).reduce((sum, group) => sum + group.length, 0);
+  }, [groupedActions]);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent 
+        className={cn(
+          "overflow-hidden p-0 shadow-2xl",
+          "max-w-[640px] w-[90vw]",
+          "data-[state=open]:animate-in data-[state=closed]:animate-out",
+          "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+          "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+          "duration-200"
+        )}
+      >
+        <Command 
+          className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
+          shouldFilter={false}
+        >
+          {/* Header with breadcrumbs */}
+          {breadcrumbs.length > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 border-b bg-muted/30">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleBack}
+                className="h-7 px-2"
+              >
+                <ArrowLeft className="h-4 w-4 mr-1" />
+                Back
+              </Button>
+              <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                {breadcrumbs.map((crumb, index) => (
+                  <React.Fragment key={index}>
+                    {index > 0 && <span>/</span>}
+                    <span className={index === breadcrumbs.length - 1 ? "text-foreground font-medium" : ""}>
+                      {crumb}
+                    </span>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Search input */}
+          <div className="flex items-center border-b px-3">
+            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+            <input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={placeholder}
+              className="flex h-12 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            />
+            {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+          </div>
+
+          {/* Error state */}
+          {error && (
+            <div className="flex items-center gap-2 px-4 py-3 text-sm text-destructive bg-destructive/10 border-b">
+              <AlertCircle className="h-4 w-4" />
+              {error}
+            </div>
+          )}
+
+          {/* Results list */}
+          <CommandList className="max-h-[400px] overflow-y-auto">
+            {/* Empty state */}
+            {totalVisibleActions === 0 && (
+              <CommandEmpty className="py-12">
+                <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                  <Search className="h-10 w-10 opacity-30" />
+                  <div className="text-center">
+                    <p className="font-medium">{emptyMessage}</p>
+                    <p className="text-xs mt-1">
+                      Try searching for actions, pages, or settings
+                    </p>
+                  </div>
+                </div>
+              </CommandEmpty>
+            )}
+
+            {/* Grouped results */}
+            {CATEGORY_ORDER.map((category) => {
+              const items = groupedActions[category];
+              if (items.length === 0) return null;
+
+              // For search results, don't show category header
+              if (category === "search" && search.trim()) {
+                return (
+                  <CommandGroup key={category}>
+                    {items.map((item, index) => (
+                      <CommandPaletteItem
+                        key={item.action.id}
+                        action={item.action}
+                        matchedIndices={item.matchedIndices}
+                        isLoading={isLoading}
+                        onSelect={() => handleSelect(item.action)}
+                        quickSelectNumber={showQuickSelect ? index + 1 : undefined}
+                      />
+                    ))}
+                  </CommandGroup>
+                );
+              }
+
+              return (
+                <React.Fragment key={category}>
+                  <CommandGroup heading={
+                    <div className="flex items-center gap-2">
+                      {category === "recent" && <Clock className="h-3 w-3" />}
+                      {CATEGORY_LABELS[category]}
+                    </div>
+                  }>
+                    {items.map((item, index) => (
+                      <CommandPaletteItem
+                        key={item.action.id}
+                        action={item.action}
+                        matchedIndices={item.matchedIndices}
+                        isLoading={isLoading}
+                        onSelect={() => handleSelect(item.action)}
+                        quickSelectNumber={
+                          showQuickSelect && category === "recent" 
+                            ? index + 1 
+                            : undefined
+                        }
+                      />
+                    ))}
+                  </CommandGroup>
+                  <CommandSeparator />
+                </React.Fragment>
+              );
+            })}
+          </CommandList>
+
+          {/* Footer with keyboard hints */}
+          <div className="flex items-center justify-between px-3 py-2 border-t bg-muted/30 text-xs text-muted-foreground">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">↑↓</kbd>
+                <span>Navigate</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">↵</kbd>
+                <span>Select</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">Esc</kbd>
+                <span>Close</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              <Keyboard className="h-3 w-3" />
+              <span>⌘K to toggle</span>
+            </div>
+          </div>
+        </Command>
+      </DialogContent>
+    </Dialog>
+  );
+}
