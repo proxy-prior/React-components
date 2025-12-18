@@ -11,3 +11,4 @@ export type {
   RecentAction 
 } from "./types";
 export { CATEGORY_LABELS, CATEGORY_ORDER } from "./types";
+export { createDemoActions } from "./demo-actions";

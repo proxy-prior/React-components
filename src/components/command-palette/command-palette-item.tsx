@@ -23,6 +23,7 @@ export function CommandPaletteItem({
 }: CommandPaletteItemProps) {
   const Icon = action.icon;
   const hasChildren = action.children && action.children.length > 0;
+  const isMac = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0;
 
   return (
     <CommandItem
@@ -51,15 +52,7 @@ export function CommandPaletteItem({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <span className="font-medium truncate">
-            {highlightMatches(action.label, matchedIndices).map((segment, index) => 
-              segment.highlighted ? (
-                <mark key={index} className="bg-primary/20 text-foreground rounded-sm px-0.5">
-                  {segment.text}
-                </mark>
-              ) : (
-                <span key={index}>{segment.text}</span>
-              )
-            )}
+            {action.label}
           </span>
           {action.badge && (
             <Badge 
@@ -81,21 +74,8 @@ export function CommandPaletteItem({
       <div className="flex items-center gap-2 flex-shrink-0">
         {quickSelectNumber !== undefined && quickSelectNumber <= 9 && (
           <kbd className="hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-            ⌘{quickSelectNumber}
+            {isMac ? '⌘' : 'Ctrl+'}{quickSelectNumber}
           </kbd>
-        )}
-        
-        {action.shortcut && action.shortcut.length > 0 && (
-          <CommandShortcut className="flex gap-0.5">
-            {action.shortcut.map((key, index) => (
-              <kbd
-                key={index}
-                className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground"
-              >
-                {key}
-              </kbd>
-            ))}
-          </CommandShortcut>
         )}
         
         {hasChildren && (

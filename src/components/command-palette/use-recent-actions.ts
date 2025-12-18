@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { RecentAction } from "./types";
 
 const STORAGE_KEY = "command-palette-recents";
-const MAX_RECENTS = 5;
+const MAX_RECENTS = 2;
 
 export function useRecentActions() {
   const [recentActions, setRecentActions] = useState<RecentAction[]>([]);

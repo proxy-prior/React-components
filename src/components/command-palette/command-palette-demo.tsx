@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { CommandPalette } from "./command-palette";
 import { createDemoActions } from "./demo-actions";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,30 @@ export function CommandPaletteDemo() {
   const [isOpen, setIsOpen] = useState(false);
   const [lastAction, setLastAction] = useState<string | null>(null);
   const [isDark, setIsDark] = useState(false);
+  const isMac =
+    typeof navigator !== "undefined" &&
+    navigator.platform.toUpperCase().indexOf("MAC") >= 0;
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsOpen((prev) => !prev);
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (lastAction) {
+      const timer = setTimeout(() => {
+        setLastAction(null);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [lastAction]);
 
   const handleNavigate = useCallback((path: string) => {
     setLastAction(`Navigated to: ${path}`);
@@ -60,10 +84,12 @@ export function CommandPaletteDemo() {
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-6">
             <CommandIcon className="w-8 h-8 text-primary" />
           </div>
-          <h1 className={cn(
-            "text-4xl font-bold tracking-tight mb-4",
-            isDark && "text-white"
-          )}>
+          <h1
+            className={cn(
+              "text-4xl font-bold tracking-tight mb-4",
+              isDark && "text-white",
+            )}
+          >
             Command Menu
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
@@ -72,8 +98,8 @@ export function CommandPaletteDemo() {
           </p>
         </div>
         {/* Main CTA */}
-        <Card className="mb-8 border-2 border-dashed border-primary/30 bg-primary/5">
-          <CardContent className="py-8">
+        <Card className="mb-8 bg-primary/5">
+          <CardContent className=" py-12">
             <div className="flex flex-col items-center gap-4">
               <Button
                 size="lg"
@@ -86,11 +112,7 @@ export function CommandPaletteDemo() {
               <p className="text-sm text-muted-foreground flex items-center gap-2">
                 or press
                 <kbd className="px-2 py-1 rounded bg-muted border text-xs font-mono">
-                  ⌘K
-                </kbd>
-                /
-                <kbd className="px-2 py-1 rounded bg-muted border text-xs font-mono">
-                  Ctrl+K
+                  {isMac ? "⌘K" : "Ctrl+K"}
                 </kbd>
               </p>
             </div>
@@ -113,18 +135,32 @@ export function CommandPaletteDemo() {
         {/* Keyboard Shortcuts Reference */}
 
         {/* Theme Toggle */}
-        <div className="fixed top-4 right-4">
+        <div className="fixed top-4 right-4 bg-background/80 backdrop-blur-sm border rounded-full p-1 flex items-center gap-1 shadow-sm">
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setIsDark(!isDark)}
-            className={cn(isDark && "text-white hover:text-white")}
-          >
-            {isDark ? (
-              <Sun className="w-5 h-5" />
-            ) : (
-              <Moon className="w-5 h-5" />
+            onClick={() => setIsDark(false)}
+            className={cn(
+              "w-8 h-8 rounded-full transition-all",
+              !isDark
+                ? "text-black shadow-sm"
+                : "text-muted-foreground hover:text-foreground bg-accent",
             )}
+          >
+            <Sun className="w-4 h-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsDark(true)}
+            className={cn(
+              "w-8 h-8 rounded-full transition-all",
+              isDark
+                ? "bg-slate-950 text-white shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Moon className="w-4 h-4" />
           </Button>
         </div>
       </div>
