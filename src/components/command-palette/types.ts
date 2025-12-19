@@ -49,7 +49,7 @@ export const CATEGORY_LABELS: Record<ActionCategory, string> = {
   create: "Create",
   settings: "Settings",
   help: "Help",
-  recent: "Recent",
+  recent: "Recent searches",
   search: "Search Results",
 };
 

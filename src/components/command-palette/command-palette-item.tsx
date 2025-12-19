@@ -23,7 +23,9 @@ export function CommandPaletteItem({
 }: CommandPaletteItemProps) {
   const Icon = action.icon;
   const hasChildren = action.children && action.children.length > 0;
-  const isMac = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+  const isMac =
+    typeof navigator !== "undefined" &&
+    navigator.platform.toUpperCase().indexOf("MAC") >= 0;
 
   return (
     <CommandItem
@@ -31,15 +33,15 @@ export function CommandPaletteItem({
       onSelect={onSelect}
       disabled={action.disabled || isLoading}
       className={cn(
-        "flex items-center gap-3 px-3 py-2.5 cursor-pointer",
+        "flex items-center gap-3 px-4 py-2.5 cursor-pointer group",
         "aria-selected:bg-accent aria-selected:text-accent-foreground",
         "transition-colors duration-150",
-        action.disabled && "opacity-50 cursor-not-allowed"
+        action.disabled && "opacity-50 cursor-not-allowed",
       )}
     >
       {/* Icon */}
       {Icon && (
-        <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center text-muted-foreground">
+        <div className="flex-shrink-0 w-4 h-4 flex items-center justify-center text-muted-foreground/70 group-data-[selected=true]:text-accent-foreground">
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
@@ -47,37 +49,48 @@ export function CommandPaletteItem({
           )}
         </div>
       )}
-
       {/* Content */}
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-medium truncate">
-            {action.label}
-          </span>
+          <span className="text-sm font-normal text-foreground/90 truncate group-data-[selected=true]:text-accent-foreground">{action.label}</span>
           {action.badge && (
-            <Badge 
-              variant={action.badgeVariant || "secondary"} 
-              className="text-[10px] px-1.5 py-0"
+            <Badge
+              variant={action.badgeVariant || "secondary"}
+              className="text-[10px] px-1.5 py-0 h-4 font-normal"
             >
               {action.badge}
             </Badge>
           )}
         </div>
-        {action.description && (
-          <p className="text-xs text-muted-foreground truncate mt-0.5">
-            {action.description}
-          </p>
-        )}
+        {action.description && <></>}
       </div>
-
       {/* Right side: shortcuts, drill-down indicator, or quick select */}
       <div className="flex items-center gap-2 flex-shrink-0">
-        {quickSelectNumber !== undefined && quickSelectNumber <= 9 && (
-          <kbd className="hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-            {isMac ? '⌘' : 'Ctrl+'}{quickSelectNumber}
-          </kbd>
-        )}
-        
+        {quickSelectNumber !== undefined && quickSelectNumber <= 9 ? (
+          <div className="hidden sm:flex items-center gap-1">
+            <kbd className="h-5 min-w-[20px] select-none items-center justify-center rounded border bg-muted/50 px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100 flex">
+              {isMac ? "⌘" : "Ctrl"}
+            </kbd>
+            <span className="text-muted-foreground/50 text-[10px]">+</span>
+            <kbd className="h-5 min-w-[20px] select-none items-center justify-center rounded border bg-muted/50 px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100 flex">
+              {quickSelectNumber}
+            </kbd>
+          </div>
+        ) : action.shortcut?.length ? (
+          <div className="hidden sm:flex items-center gap-1">
+            {action.shortcut.map((key, index) => (
+              <React.Fragment key={index}>
+                <kbd className="h-5 min-w-[20px] select-none items-center justify-center rounded border bg-muted/50 px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100 flex">
+                  {key}
+                </kbd>
+                {index < action.shortcut!.length - 1 && (
+                  <span className="text-muted-foreground/50 text-[10px]">+</span>
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        ) : null}
+
         {hasChildren && (
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         )}

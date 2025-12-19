@@ -22,6 +22,11 @@ import {
   AlertCircle,
   Loader2,
   Keyboard,
+  LayoutGrid,
+  FileText,
+  Settings,
+  HelpCircle,
+  PlusCircle,
 } from "lucide-react";
 import {
   CommandAction,
@@ -34,6 +39,15 @@ import { useRecentActions } from "./use-recent-actions";
 import { useFuzzySearch } from "./use-fuzzy-search";
 import { cn } from "@/lib/utils";
 
+const CATEGORY_ICONS: Record<ActionCategory, React.ElementType> = {
+  recent: Clock,
+  navigation: LayoutGrid,
+  create: PlusCircle,
+  settings: Settings,
+  help: HelpCircle,
+  search: Search,
+};
+
 interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -41,6 +55,7 @@ interface CommandPaletteProps {
   placeholder?: string;
   emptyMessage?: string;
   showQuickSelect?: boolean;
+  isDark?: boolean;
 }
 
 export function CommandPalette({
@@ -50,8 +65,12 @@ export function CommandPalette({
   placeholder = "Type a command or search...",
   emptyMessage = "No results found. Try a different search term.",
   showQuickSelect = true,
+  isDark = false,
 }: CommandPaletteProps) {
   const [search, setSearch] = useState("");
+  const [activeCategory, setActiveCategory] = useState<ActionCategory | "all">(
+    "all",
+  );
   const [breadcrumbs, setBreadcrumbs] = useState<string[]>([]);
   const [currentActions, setCurrentActions] =
     useState<CommandAction[]>(actions);
@@ -71,6 +90,7 @@ export function CommandPalette({
   useEffect(() => {
     if (open) {
       setSearch("");
+      setActiveCategory("all");
       setBreadcrumbs([]);
       setCurrentActions(actions);
       setError(null);
@@ -130,8 +150,30 @@ export function CommandPalette({
       }
     }
 
+    // Filter by active category
+    if (activeCategory !== "all") {
+      const filteredGroups = {
+        recent: [],
+        navigation: [],
+        create: [],
+        settings: [],
+        help: [],
+        search: [],
+      } as typeof groups;
+
+      filteredGroups[activeCategory] = groups[activeCategory];
+      return filteredGroups;
+    }
+
     return groups;
-  }, [searchResults, search, recentActionIds, actions, breadcrumbs.length]);
+  }, [
+    searchResults,
+    search,
+    recentActionIds,
+    actions,
+    breadcrumbs.length,
+    activeCategory,
+  ]);
 
   // Handle action selection
   const handleSelect = useCallback(
@@ -213,170 +255,217 @@ export function CommandPalette({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "overflow-hidden p-0 shadow-2xl",
+          "overflow-visible p-0 shadow-none border-0 bg-transparent",
           "max-w-[640px] w-[90vw]",
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
           "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
           "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
           "duration-200",
+          "[&>button]:hidden",
+          isDark && "dark",
         )}
       >
         <Command
-          className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
+          className="bg-transparent shadow-none overflow-visible [&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground/70"
           shouldFilter={false}
         >
           {/* Search input */}
-          <div className="flex items-center border-b px-3">
-            <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+          <div className="flex items-center border rounded-lg bg-popover px-4 mb-4 shadow-sm relative">
+            <Search className="mr-3 h-5 w-5 shrink-0 text-muted-foreground/70" />
             <input
               ref={inputRef}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={placeholder}
-              className="flex h-12 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-14 w-full rounded-md bg-transparent py-3 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 font-light text-base"
             />
-            {isLoading && (
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            )}
+            <div className="flex items-center gap-2 shrink-0 ml-2">
+              {isLoading && (
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              )}
+              <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">
+                <span className="text-xs">esc</span>
+              </kbd>
+            </div>
           </div>
 
-          {/* Header with breadcrumbs */}
-          {breadcrumbs.length > 0 && (
-            <div className="flex items-center gap-2 px-3 py-2 border-b bg-muted/30">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleBack}
-                className="h-7 px-2"
-              >
-                <ArrowLeft className="h-4 w-4 mr-1" />
-                Back
-              </Button>
-              <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                {breadcrumbs.map((crumb, index) => (
-                  <React.Fragment key={index}>
-                    {index > 0 && <span>/</span>}
-                    <span
-                      className={
-                        index === breadcrumbs.length - 1
-                          ? "text-foreground font-medium"
-                          : ""
-                      }
-                    >
-                      {crumb}
-                    </span>
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Error state */}
-          {error && (
-            <div className="flex items-center gap-2 px-4 py-3 text-sm text-destructive bg-destructive/10 border-b">
-              <AlertCircle className="h-4 w-4" />
-              {error}
-            </div>
-          )}
-
-          {/* Results list */}
-          <CommandList className="max-h-[400px] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            {/* Empty state */}
-            {totalVisibleActions === 0 && (
-              <CommandEmpty className="py-12">
-                <div className="flex flex-col items-center gap-3 text-muted-foreground">
-                  <Search className="h-10 w-10 opacity-30" />
-                  <div className="text-center">
-                    <p className="font-medium">{emptyMessage}</p>
-                    <p className="text-xs mt-1">
-                      Try searching for actions, pages, or settings
-                    </p>
-                  </div>
+          <div className="rounded-lg border bg-popover shadow-sm overflow-hidden">
+            {/* Filter Bar */}
+            {!search && breadcrumbs.length === 0 && (
+              <div className="flex items-center gap-2 px-4 py-2 border-b bg-muted/5 overflow-x-auto no-scrollbar">
+                <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
+                  Filter by:
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant={activeCategory === "all" ? "secondary" : "ghost"}
+                    size="sm"
+                    className={cn(
+                      "h-7 px-2 text-xs",
+                      activeCategory === "all" &&
+                        "bg-secondary text-secondary-foreground",
+                    )}
+                    onClick={() => setActiveCategory("all")}
+                  >
+                    All
+                  </Button>
+                  {CATEGORY_ORDER.map((category) => {
+                    if (category === "search" || category === "recent")
+                      return null;
+                    const Icon = CATEGORY_ICONS[category];
+                    const isActive = activeCategory === category;
+                    return (
+                      <Button
+                        key={category}
+                        variant={isActive ? "secondary" : "ghost"}
+                        size="sm"
+                        className={cn(
+                          "h-7 px-2 text-xs gap-1.5",
+                          isActive && "bg-secondary text-secondary-foreground",
+                        )}
+                        onClick={() => setActiveCategory(category)}
+                      >
+                        {Icon && <Icon className="w-3.5 h-3.5" />}
+                        {CATEGORY_LABELS[category]}
+                      </Button>
+                    );
+                  })}
                 </div>
-              </CommandEmpty>
+              </div>
             )}
 
-            {/* Grouped results */}
-            {CATEGORY_ORDER.map((category) => {
-              const items = groupedActions[category];
-              if (items.length === 0) return null;
-
-              // For search results, don't show category header
-              if (category === "search" && search.trim()) {
-                return (
-                  <CommandGroup key={category}>
-                    {items.map((item) => (
-                      <CommandPaletteItem
-                        key={item.action.id}
-                        action={item.action}
-                        matchedIndices={item.matchedIndices}
-                        isLoading={isLoading}
-                        onSelect={() => handleSelect(item.action)}
-                        quickSelectNumber={undefined}
-                      />
-                    ))}
-                  </CommandGroup>
-                );
-              }
-
-              return (
-                <React.Fragment key={category}>
-                  <CommandGroup
-                    heading={
-                      <div className="flex items-center gap-2">
-                        {category === "recent" && <Clock className="h-3 w-3" />}
-                        {CATEGORY_LABELS[category]}
-                      </div>
-                    }
-                  >
-                    {items.map((item, index) => (
-                      <CommandPaletteItem
-                        key={item.action.id}
-                        action={item.action}
-                        matchedIndices={item.matchedIndices}
-                        isLoading={isLoading}
-                        onSelect={() => handleSelect(item.action)}
-                        quickSelectNumber={
-                          category === "navigation" &&
-                          showQuickSelect &&
-                          index < 9
-                            ? index + 1
-                            : undefined
+            {/* Header with breadcrumbs */}
+            {breadcrumbs.length > 0 && (
+              <div className="flex items-center gap-2 px-4 py-2 border-b bg-muted/30">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleBack}
+                  className="h-7 px-2"
+                >
+                  <ArrowLeft className="h-4 w-4 mr-1" />
+                  Back
+                </Button>
+                <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                  {breadcrumbs.map((crumb, index) => (
+                    <React.Fragment key={index}>
+                      {index > 0 && <span>/</span>}
+                      <span
+                        className={
+                          index === breadcrumbs.length - 1
+                            ? "text-foreground font-medium"
+                            : ""
                         }
-                      />
-                    ))}
-                  </CommandGroup>
-                  <CommandSeparator />
-                </React.Fragment>
-              );
-            })}
-          </CommandList>
+                      >
+                        {crumb}
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+            )}
 
-          {/* Footer with keyboard hints */}
-          <div className="flex items-center justify-between px-3 py-2 border-t bg-muted/30 text-xs text-muted-foreground">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">
-                  ↑↓
-                </kbd>
-                <span>Navigate</span>
+            {/* Error state */}
+            {error && (
+              <div className="flex items-center gap-2 px-4 py-3 text-sm text-destructive bg-destructive/10 border-b">
+                <AlertCircle className="h-4 w-4" />
+                {error}
+              </div>
+            )}
+
+            {/* Results list */}
+            <CommandList className="max-h-[400px] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+              {/* Empty state */}
+              {totalVisibleActions === 0 && (
+                <CommandEmpty className="py-12">
+                  <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                    <Search className="h-10 w-10 opacity-30" />
+                    <div className="text-center">
+                      <p className="font-medium">{emptyMessage}</p>
+                      <p className="text-xs mt-1">
+                        Try searching for actions, pages, or settings
+                      </p>
+                    </div>
+                  </div>
+                </CommandEmpty>
+              )}
+
+              {/* Grouped results */}
+              {CATEGORY_ORDER.map((category) => {
+                const items = groupedActions[category];
+                if (items.length === 0) return null;
+
+                // For search results, don't show category header
+                if (category === "search" && search.trim()) {
+                  return (
+                    <CommandGroup key={category}>
+                      {items.map((item) => (
+                        <CommandPaletteItem
+                          key={item.action.id}
+                          action={item.action}
+                          matchedIndices={item.matchedIndices}
+                          isLoading={isLoading}
+                          onSelect={() => handleSelect(item.action)}
+                          quickSelectNumber={undefined}
+                        />
+                      ))}
+                    </CommandGroup>
+                  );
+                }
+
+                return (
+                  <React.Fragment key={category}>
+                    <CommandGroup
+                      heading={
+                        <div className="flex items-center gap-2">
+                          {category === "recent" && <></>}
+                          {CATEGORY_LABELS[category]}
+                        </div>
+                      }
+                    >
+                      {items.map((item, index) => (
+                        <CommandPaletteItem
+                          key={item.action.id}
+                          action={item.action}
+                          matchedIndices={item.matchedIndices}
+                          isLoading={isLoading}
+                          onSelect={() => handleSelect(item.action)}
+                          quickSelectNumber={
+                            category === "navigation" &&
+                            showQuickSelect &&
+                            index < 9
+                              ? index + 1
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </CommandGroup>
+                    <CommandSeparator />
+                  </React.Fragment>
+                );
+              })}
+            </CommandList>
+
+            {/* Footer with keyboard hints */}
+            <div className="flex items-center justify-between px-3 py-2 border-t bg-muted/30 text-xs text-muted-foreground">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">
+                    ↑↓
+                  </kbd>
+                  <span>Navigate</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">
+                    ↵
+                  </kbd>
+                  <span>Select</span>
+                </div>
               </div>
               <div className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">
-                  ↵
-                </kbd>
-                <span>Select</span>
+                <Keyboard className="h-3 w-3" />
+                <span>{isMac ? "⌘K" : "Ctrl+K"} to toggle</span>
               </div>
-              <div className="flex items-center gap-1">
-                <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">
-                  Esc
-                </kbd>
-                <span>Close</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <Keyboard className="h-3 w-3" />
-              <span>{isMac ? "⌘K" : "Ctrl+K"} to toggle</span>
             </div>
           </div>
         </Command>
