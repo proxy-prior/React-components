@@ -12,6 +12,7 @@ interface CommandPaletteItemProps {
   isLoading?: boolean;
   onSelect: () => void;
   quickSelectNumber?: number;
+  value?: string;
 }
 
 export function CommandPaletteItem({
@@ -20,6 +21,7 @@ export function CommandPaletteItem({
   isLoading = false,
   onSelect,
   quickSelectNumber,
+  value,
 }: CommandPaletteItemProps) {
   const Icon = action.icon;
   const hasChildren = action.children && action.children.length > 0;
@@ -29,7 +31,7 @@ export function CommandPaletteItem({
 
   return (
     <CommandItem
-      value={action.id}
+      value={value || action.id}
       onSelect={onSelect}
       disabled={action.disabled || isLoading}
       className={cn(
@@ -75,19 +77,6 @@ export function CommandPaletteItem({
             <kbd className="h-5 min-w-[20px] select-none items-center justify-center rounded border bg-muted/50 px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100 flex">
               {quickSelectNumber}
             </kbd>
-          </div>
-        ) : action.shortcut?.length ? (
-          <div className="hidden sm:flex items-center gap-1">
-            {action.shortcut.map((key, index) => (
-              <React.Fragment key={index}>
-                <kbd className="h-5 min-w-[20px] select-none items-center justify-center rounded border bg-muted/50 px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100 flex">
-                  {key}
-                </kbd>
-                {index < action.shortcut!.length - 1 && (
-                  <span className="text-muted-foreground/50 text-[10px]">+</span>
-                )}
-              </React.Fragment>
-            ))}
           </div>
         ) : null}
 

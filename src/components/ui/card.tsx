@@ -9,7 +9,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-xl bg-card text-card-foreground border-none border-0 flex justify-center items-center",
+      "rounded-xl bg-card text-card-foreground border-none border-0 flex justify-center items-center non",
       className,
     )}
     {...props}
@@ -57,7 +57,7 @@ const CardContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-6 pt-0", className)} {...props} />
+  <div ref={ref} className={cn("p-6 pt-0 w-full", className)} {...props} />
 ));
 CardContent.displayName = "CardContent";
 

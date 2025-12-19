@@ -402,6 +402,7 @@ export function CommandPalette({
                       {items.map((item) => (
                         <CommandPaletteItem
                           key={item.action.id}
+                          value={`${category}-${item.action.id}`}
                           action={item.action}
                           matchedIndices={item.matchedIndices}
                           isLoading={isLoading}
@@ -426,6 +427,7 @@ export function CommandPalette({
                       {items.map((item, index) => (
                         <CommandPaletteItem
                           key={item.action.id}
+                          value={`${category}-${item.action.id}`}
                           action={item.action}
                           matchedIndices={item.matchedIndices}
                           isLoading={isLoading}
