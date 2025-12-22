@@ -6,6 +6,7 @@ import {
   CommandPaletteProvider,
   createDemoActions,
 } from "@/components/command-palette";
+import { Toaster } from "@/components/ui/toaster";
 
 function App() {
   const navigate = useNavigate();
@@ -22,6 +23,7 @@ function App() {
     <Suspense fallback={<p>Loading...</p>}>
       <div>
         <CommandPaletteDemo />
+        <Toaster />
       </div>
     </Suspense>
   );

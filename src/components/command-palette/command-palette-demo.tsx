@@ -28,7 +28,8 @@ export function CommandPaletteDemo() {
   const [isDark, setIsDark] = useState(false);
   const isMac =
     typeof navigator !== "undefined" &&
-    navigator.platform.toUpperCase().indexOf("MAC") >= 0;
+    (navigator.platform.toUpperCase().indexOf("MAC") >= 0 ||
+      navigator.userAgent.toUpperCase().indexOf("MAC") >= 0);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

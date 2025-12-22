@@ -13,7 +13,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
@@ -27,6 +27,9 @@ import {
   Settings,
   HelpCircle,
   PlusCircle,
+  ArrowUp,
+  ArrowDown,
+  CornerDownLeft,
 } from "lucide-react";
 import {
   CommandAction,
@@ -36,7 +39,9 @@ import {
 } from "./types";
 import { CommandPaletteItem } from "./command-palette-item";
 import { useRecentActions } from "./use-recent-actions";
+import { useFavoriteActions } from "./use-favorite-actions";
 import { useFuzzySearch } from "./use-fuzzy-search";
+import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
 
 const CATEGORY_ICONS: Record<ActionCategory, React.ElementType> = {
@@ -80,11 +85,15 @@ export function CommandPalette({
   const isMac = useMemo(
     () =>
       typeof navigator !== "undefined" &&
-      navigator.platform.toUpperCase().indexOf("MAC") >= 0,
+      (navigator.platform.toUpperCase().indexOf("MAC") >= 0 ||
+        navigator.userAgent.toUpperCase().indexOf("MAC") >= 0),
     [],
   );
 
   const { recentActionIds, addRecentAction } = useRecentActions();
+  const { favoriteActionIds, toggleFavorite, isFavorite } =
+    useFavoriteActions();
+  const { toast } = useToast();
 
   // Reset state when dialog opens/closes
   useEffect(() => {
@@ -256,7 +265,7 @@ export function CommandPalette({
       <DialogContent
         className={cn(
           "overflow-visible p-0 shadow-none border-0 bg-transparent",
-          "max-w-[640px] w-[90vw]",
+          "max-w-[700px] w-[90vw]",
           "data-[state=open]:animate-in data-[state=closed]:animate-out",
           "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
           "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
@@ -265,19 +274,21 @@ export function CommandPalette({
           isDark && "dark",
         )}
       >
+        <DialogTitle className="sr-only">Command Menu</DialogTitle>
         <Command
           className="bg-transparent shadow-none overflow-visible [&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground/70"
           shouldFilter={false}
         >
           {/* Search input */}
-          <div className="flex items-center border rounded-lg bg-popover px-4 mb-4 shadow-sm relative">
+          <div className="flex items-center border rounded-lg bg-popover px-4 mb-4 shadow-none relative transition-all focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-500/20">
             <Search className="mr-3 h-5 w-5 shrink-0 text-muted-foreground/70" />
+            <div className="h-6 w-[1px] bg-border mr-3" />
             <input
               ref={inputRef}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={placeholder}
-              className="flex h-14 w-full rounded-md bg-transparent py-3 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 font-light text-base"
+              placeholder="Search or type a command"
+              className="flex w-full rounded-md bg-transparent py-3 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 font-light text-base h-12"
             />
             <div className="flex items-center gap-2 shrink-0 ml-2">
               {isLoading && (
@@ -289,26 +300,14 @@ export function CommandPalette({
             </div>
           </div>
 
-          <div className="rounded-lg border bg-popover shadow-sm overflow-hidden">
+          <div className="rounded-lg border bg-popover shadow-none overflow-hidden">
             {/* Filter Bar */}
             {!search && breadcrumbs.length === 0 && (
-              <div className="flex items-center gap-2 px-4 py-2 border-b bg-muted/5 overflow-x-auto no-scrollbar">
-                <span className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
+              <div className="flex gap-2 border-b bg-background/50 backdrop-blur-sm overflow-x-auto no-scrollbar flex-col items-start justify-start px-6 py-5">
+                <span className="text-xs font-medium text-muted-foreground whitespace-nowrap shrink-0 mr-1">
                   Filter by:
                 </span>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant={activeCategory === "all" ? "secondary" : "ghost"}
-                    size="sm"
-                    className={cn(
-                      "h-7 px-2 text-xs",
-                      activeCategory === "all" &&
-                        "bg-secondary text-secondary-foreground",
-                    )}
-                    onClick={() => setActiveCategory("all")}
-                  >
-                    All
-                  </Button>
+                <div className="flex items-center gap-2">
                   {CATEGORY_ORDER.map((category) => {
                     if (category === "search" || category === "recent")
                       return null;
@@ -317,19 +316,30 @@ export function CommandPalette({
                     return (
                       <Button
                         key={category}
-                        variant={isActive ? "secondary" : "ghost"}
+                        variant={isActive ? "secondary" : "outline"}
                         size="sm"
                         className={cn(
-                          "h-7 px-2 text-xs gap-1.5",
-                          isActive && "bg-secondary text-secondary-foreground",
+                          "h-7 px-3 text-xs gap-1.5 font-normal transition-all",
+                          isActive
+                            ? "bg-primary text-primary-foreground hover:bg-primary/90 border-transparent"
+                            : "text-muted-foreground bg-transparent hover:bg-accent hover:text-accent-foreground border-border/50 rounded-[8px]",
                         )}
-                        onClick={() => setActiveCategory(category)}
+                        onClick={() =>
+                          setActiveCategory(isActive ? "all" : category)
+                        }
                       >
                         {Icon && <Icon className="w-3.5 h-3.5" />}
                         {CATEGORY_LABELS[category]}
                       </Button>
                     );
                   })}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-3 text-xs gap-1 font-normal text-muted-foreground bg-transparent hover:bg-accent hover:text-accent-foreground border-border/50 rounded-[8px]"
+                  >
+                    More <span className="text-[10px]">▼</span>
+                  </Button>
                 </div>
               </div>
             )}
@@ -408,6 +418,18 @@ export function CommandPalette({
                           isLoading={isLoading}
                           onSelect={() => handleSelect(item.action)}
                           quickSelectNumber={undefined}
+                          isFavorite={isFavorite(item.action.id)}
+                          onToggleFavorite={() => {
+                            const added = toggleFavorite(item.action.id);
+                            if (added) {
+                              toast({
+                                title: "Added to favourites!",
+                                className:
+                                  "bg-slate-900 text-white border-slate-800",
+                                duration: 2000,
+                              });
+                            }
+                          }}
                         />
                       ))}
                     </CommandGroup>
@@ -418,9 +440,9 @@ export function CommandPalette({
                   <React.Fragment key={category}>
                     <CommandGroup
                       heading={
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 px-0.5">
                           {category === "recent" && <></>}
-                          {CATEGORY_LABELS[category]}
+                          {CATEGORY_LABELS[category]}:
                         </div>
                       }
                     >
@@ -439,6 +461,18 @@ export function CommandPalette({
                               ? index + 1
                               : undefined
                           }
+                          isFavorite={isFavorite(item.action.id)}
+                          onToggleFavorite={() => {
+                            const added = toggleFavorite(item.action.id);
+                            if (added) {
+                              toast({
+                                title: "Added to favourites!",
+                                className:
+                                  "bg-slate-900 text-white border-slate-800",
+                                duration: 2000,
+                              });
+                            }
+                          }}
                         />
                       ))}
                     </CommandGroup>
@@ -449,24 +483,41 @@ export function CommandPalette({
             </CommandList>
 
             {/* Footer with keyboard hints */}
-            <div className="flex items-center justify-between px-3 py-2 border-t bg-muted/30 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between border-t bg-muted/30 text-xs text-muted-foreground py-4 px-6">
               <div className="flex items-center gap-4">
-                <div className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">
-                    ↑↓
-                  </kbd>
-                  <span>Navigate</span>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex h-5 w-5 items-center justify-center rounded bg-muted border font-medium text-[10px]">
+                    /
+                  </div>
+                  <span>view commands</span>
                 </div>
-                <div className="flex items-center gap-1">
-                  <kbd className="px-1.5 py-0.5 rounded bg-muted border text-[10px]">
-                    ↵
-                  </kbd>
-                  <span>Select</span>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex h-5 w-5 items-center justify-center rounded bg-muted border font-medium text-[10px]">
+                    F
+                  </div>
+                  <span>Favorite</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex items-center">
+                    <div className="flex h-5 w-5 items-center justify-center rounded-l bg-muted border border-r-0">
+                      <ArrowUp className="h-3 w-3" />
+                    </div>
+                    <div className="flex h-5 w-5 items-center justify-center rounded-r bg-muted border">
+                      <ArrowDown className="h-3 w-3" />
+                    </div>
+                  </div>
+                  <span>to navigate</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex h-5 w-5 items-center justify-center rounded bg-muted border">
+                    <CornerDownLeft className="h-3 w-3" />
+                  </div>
+                  <span>to select an option</span>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
-                <Keyboard className="h-3 w-3" />
-                <span>{isMac ? "⌘K" : "Ctrl+K"} to toggle</span>
+              <div className="flex items-center gap-1.5 text-primary cursor-pointer hover:underline">
+                <Settings className="h-3.5 w-3.5" />
+                <span>Edit commands</span>
               </div>
             </div>
           </div>
